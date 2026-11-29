@@ -6,6 +6,8 @@ public class BookSeatCDTO {
 	private long customerid;
 	private long showid;
 	private List<String> seats;
+	
+	
 	public long getCustomerid() {
 		return customerid;
 	}
@@ -24,5 +26,7 @@ public class BookSeatCDTO {
 	public void setSeats(List<String> seats) {
 		this.seats = seats;
 	}
+	
+	
 
 }

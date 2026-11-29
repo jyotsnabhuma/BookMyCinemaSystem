@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.project.customerservice.dto.BookSeatCDTO;
+import com.project.customerservice.dto.ConfirmTiketConsentDTO;
 import com.project.customerservice.dto.CustomerDTO;
 import com.project.customerservice.dto.MovieDTO;
 import com.project.customerservice.dto.ResponseStructure;
@@ -71,8 +72,7 @@ public class CustomerAppControll {
 //		
 
 	@GetMapping("/buyTicets")
-	public List<TheaterCDTO> buyTickets(@RequestParam String title, @RequestParam String language,
-			@RequestParam String date) {
+	public List<TheaterCDTO> buyTickets(@RequestParam String title, @RequestParam String language,@RequestParam String date) {
 		return customerservice.findMoviesInTheater(title, language, date);
 
 	}
@@ -92,22 +92,52 @@ public class CustomerAppControll {
 		return customerservice.selectSeatbyshowid(showid);
 	}
 
+	
+	///customer bookingSeats  confirming booking  paymwnt doing  tiket genrating
+	
+	
 	@PostMapping("/bookSeats")
 	public Object bookSeats(@RequestBody BookSeatCDTO bscdto) {
 
 		return customerservice.bookSeats(bscdto);
 	}
 
+	@PostMapping("/prebookingTiketdeets")
+	public ConfirmTiketConsentDTO prebookingTiketdeets(@RequestBody BookSeatCDTO dto) {
+
+	    return customerservice.prebookingTiketdeets(dto);
+	}
+	   
+	
+	
+	@PostMapping("/confirmbooking")
+	public ResponseEntity<Ticket> confirmBooking( @RequestBody BookSeatCDTO dto) {
+
+	    Ticket ticket = customerservice.confirmBooking(dto);
+
+	    return ResponseEntity.ok(ticket);
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
 	@GetMapping("/findTicket")
 	public ResponseEntity<ResponseStructure<TicketResponseDTO>> findTicketById(@RequestParam long ticketid) {
 
 		return customerservice.findTicketById(ticketid);
 	}
 
-	@PutMapping("/confirmTicket/tiketid/{ticketid}")
-	public String confirmTicket(@PathVariable long ticketid) {
-
-		return customerservice.confirmTicket(ticketid);
-	}
+//	@PutMapping("/confirmTicket/tiketid/{ticketid}")
+//	public String confirmTicket(@PathVariable long ticketid) {
+//
+//		return customerservice.confirmTicket(ticketid);
+//	}
+	
+	//@GetMapping("/")
 
 }

@@ -4,7 +4,7 @@ import com.project.theaterserviceEntity.Movie;
 
 public class CreateShowDTO {
 
-	    private long movieid;
+	    private Long movieid;
 	  
 		private String title;
 	    private String description;
@@ -28,7 +28,7 @@ public class CreateShowDTO {
 		public CreateShowDTO() {
 			super();
 		}
-		public CreateShowDTO(long movieid, String title, String description, double duration, String language,
+		public CreateShowDTO(Long movieid, String title, String description, double duration, String language,
 				String date, String time, int screenno, int seatcapacity, Movie movie,int price) {
 			super();
 			this.movieid = movieid;
@@ -55,10 +55,10 @@ public class CreateShowDTO {
 		public void setMovie(Movie movie) {
 			this.movie = movie;
 		}
-		public long getMovieid() {
+		public Long getMovieid() {
 			return movieid;
 		}
-		public void setMovieid(long movieid) {
+		public void setMovieid(Long movieid) {
 			this.movieid = movieid;
 		}
 		

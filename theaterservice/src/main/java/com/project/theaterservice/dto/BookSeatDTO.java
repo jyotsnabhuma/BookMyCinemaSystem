@@ -3,15 +3,20 @@ package com.project.theaterservice.dto;
 import java.util.List;
 public class BookSeatDTO {
 	private long customerid;
-	    public long getCustomerid() {
+	private long showid;
+    private List<String> seats;
+    private int totalprice;
+ 
+
+	public long getCustomerid() {
 		return customerid;
-	}
-	public void setCustomerid(long customerid) {
+	    }
+    
+	public void setCustomerid(long customerid)
+	{
 		this.customerid = customerid;
 	}
-		private long showid;
-	    private List<String> seats;
-	    private int totalprice;
+ 
 		public int getTotalprice() {
 			return totalprice;
 		}

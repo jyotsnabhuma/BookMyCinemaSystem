@@ -3,19 +3,17 @@ package com.project.theaterserviceService;
 import java.time.Duration;
 
 import java.util.ArrayList;
-
 import java.util.List;
-
 import java.util.Optional;
-
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-
+import org.springframework.transaction.annotation.Transactional;
 import com.project.theaterservice.dto.BookSeatDTO;
+import com.project.theaterservice.dto.BookingConfirmDTO;
+import com.project.theaterservice.dto.ConfirmTiketConsentDTO;
 import com.project.theaterservice.dto.CreateShowDTO;
 import com.project.theaterservice.dto.ResponseStructure;
 import com.project.theaterservice.dto.ShowDeetsDTO;
@@ -49,7 +47,7 @@ public class TheaterService {
 	private MovieRepository movierepo;
 
 	@Autowired
-	private StringRedisTemplate redisTemplate;
+	private RedisTemplate<String, String> redisTemplate;
 
 	public ResponseEntity<ResponseStructure<Theater>> createTheater(TheaterDTO dto) {
 //	t.setName(t.getName());
@@ -312,17 +310,19 @@ public class TheaterService {
 //	
 	}
 
-	public ResponseEntity<ResponseStructure<Show>> updateShow(long id, CreateShowDTO cdto) {
+	public ResponseEntity<ResponseStructure<Show>> updateShow(Long id, CreateShowDTO cdto) {
 
 		Show show = showrepo.findById(id).orElseThrow(() -> new ShowNotFoundException());
 
 		show.setTitle(cdto.getTitle());
-		// show.setDescription(cdto.getDescription());
+		 show.setDescription(cdto.getDescription());
 		show.setDate(cdto.getDate());
 		show.setTime(cdto.getTime());
 		show.setLanguage(cdto.getLanguage());
-		// show.setDuration(cdto.getDuration());
+		 show.setDuration(cdto.getDuration());
 		show.setScreenno(cdto.getScreenno());
+		show.setSeatcapacity(cdto.getSeatcapacity());
+		show.setPrice(cdto.getPrice());
 
 //    Movie movie = movierepo.findById(cdto.getMovieid()).orElseThrow(() -> new MovieNotFoundException());
 //
@@ -376,39 +376,7 @@ public class TheaterService {
 //	List<Seat> seats=seatrepo.findByShow_IdAndStatus(showid, "AVAILABLE");
 //	List<Seat> seats1=seatrepo.findByShow_IdAndStatus(showid, "freez");
 //	List<Seat> seats2=seatrepo.findByShow_IdAndStatus(showid, "booked");
-//	if(seats.isEmpty()) {
-//		throw new SeatsNotFoundException();
-//	}
-//	 ResponseStructure<List<Seat>> srs = new ResponseStructure<>();
-//
-//	    srs.setStatuscode(HttpStatus.OK.value());
-//	    srs.setMesaage("Theaters found successfully");
-//	    srs.setData(seats);
-//	    srs.setData(seats1);
-//	    srs.setData(seats2);
-//	    return new ResponseEntity<ResponseStructure<List<Seat>>>(srs, HttpStatus.OK);
-//	}
 
-//public ResponseEntity<ResponseStructure<List<Seat>>> 
-//selectSeatbyshowid(int showid) {
-//
-//    List<Seat> seats = seatrepo.findByShow_Id(showid);
-//
-//    if (seats.isEmpty()) {
-//        throw new SeatsNotFoundException();
-//    }
-//
-//    ResponseStructure<List<Seat>> srs =
-//        new ResponseStructure<>();
-//
-//    srs.setStatuscode(HttpStatus.OK.value());
-//    srs.setMesaage("All seats fetched successfully");
-//    srs.setData(seats);
-//
-//    return new ResponseEntity<>(
-//        srs, HttpStatus.OK
-//    );
-//}
 
 	public ResponseEntity<ResponseStructure<List<Seat>>> selectSeatbyshowid(int showid) {
 
@@ -537,62 +505,144 @@ public class TheaterService {
 //    return bsdto;
 //}
 
-	public BookSeatDTO bookSeats(BookSeatDTO bsdto) {
+	public String bookSeats(BookSeatDTO dto) {
 
-		List<Seat> seats = seatrepo.findByShow_IdAndSeatnoIn(bsdto.getShowid(), bsdto.getSeats());
+	    List<Seat> seats = seatrepo.findByShow_IdAndSeatnoIn(dto.getShowid(), dto.getSeats());
 
-		if (seats.size() != bsdto.getSeats().size()) {
-			throw new SeatsNotFoundException();
-		}
+	    if (seats.size() != dto.getSeats().size()) {
+	        throw new RuntimeException("Seats not found");
+	    }
 
-		int totalprice = 0;
+	    // Check database availability
+	    for (Seat seat : seats) {
 
-		// 1. Validate permanent seat status
-		for (Seat seat : seats) {
+	        if (!seat.getStatus().equalsIgnoreCase("AVAILABLE")) {
+	            throw new RuntimeException(
+	                    seat.getSeatno() + " is already booked");
+	        }
+	    }
 
-			if (!"AVAILABLE".equals(seat.getStatus())) {
-				throw new RuntimeException("Seat " + seat.getSeatno() + " is already booked");
-			}
+	    // Freeze seats in Redis for 5 minutes
+	    List<String> lockedKeys = new ArrayList<>();
 
-			totalprice += seat.getCatagoryprice();
-		}
+	    for (String seatno : dto.getSeats()) {
 
-		// 2. Acquire temporary Redis FREZES
-		List<String> acquiredFreezs = new ArrayList<>();
+	        String key = "show:" + dto.getShowid() + ":seat:" + seatno;
 
-		try {
+	        Boolean locked = redisTemplate.opsForValue() .setIfAbsent(key, "customer:" + dto.getCustomerid(), Duration.ofMinutes(5));
 
-			for (Seat seat : seats) {
+	        if (Boolean.FALSE.equals(locked)) {
 
-				String key = "seatFreez:" + bsdto.getShowid() + ":" + seat.getSeatno();
+	            // Release previously frozen seats
+	            for (String lockedKey : lockedKeys) {
+	                redisTemplate.delete(lockedKey);
+	            }
 
-				Boolean locked = redisTemplate.opsForValue().setIfAbsent(key, "customer:" + bsdto.getCustomerid(),
-						Duration.ofMinutes(1));
-				System.out.println("Redis key: " + key);
-				System.out.println("Lock result: " + locked);
+	            throw new RuntimeException(
+	                    seatno + " is already frozen by another customer");
+	        }
 
-				if (!Boolean.TRUE.equals(locked)) {
-					throw new RuntimeException("Seat " + seat.getSeatno() + " is already selected by another customer");
-				}
+	        lockedKeys.add(key);
+	    }
 
-				acquiredFreezs.add(key);
-			}
-
-			// 3. Set total price
-			bsdto.setTotalprice(totalprice);
-
-			return bsdto;
-		} catch (RuntimeException e) {
-
-			// 4. Release locks acquired during this attempt
-			for (String key : acquiredFreezs) {
-				redisTemplate.delete(key);
-			}
-
-			throw e;
-		}
+	    return "Seats frozen successfully for 3 minutes. Proceed to payment.";
 	}
+	
+	
+	
+	
+	
+	
+	@Transactional
+	public ConfirmTiketConsentDTO confirmBooking(BookingConfirmDTO dto) {
 
+		System.out.println("========== CONFIRM BOOKING ==========");
+		System.out.println("Payment: " + dto.isPaymentSuccess());
+		System.out.println("Customer: " + dto.getCustomerid());
+		System.out.println("Show: " + dto.getShowid());
+		System.out.println("Seats: " + dto.getSeats());
+	    List<Seat> seats = seatrepo.findByShow_IdAndSeatnoIn(
+	            dto.getShowid(), dto.getSeats());
+
+	    if (seats.size() != dto.getSeats().size()) {
+	        throw new RuntimeException("Seats not found");
+	    }
+
+	    // 2. Verify Redis locks
+	    for (String seatno : dto.getSeats()) {
+
+	        String key = "show:" + dto.getShowid()
+	                   + ":seat:" + seatno;
+
+	        String value = redisTemplate.opsForValue().get(key);
+
+	        if (!("customer:" + dto.getCustomerid()).equals(value)) {
+	            throw new RuntimeException("Seat freezing expired or belongs to another customer");
+	        }
+	    }
+
+	    // 3. Get show details
+	    Show show = showrepo.findById(dto.getShowid())
+	            .orElseThrow(() -> new RuntimeException("Show not found"));
+
+	    // 4. Prepare confirmation DTO
+	    ConfirmTiketConsentDTO consent = new ConfirmTiketConsentDTO();
+
+	    consent.setMovieName(show.getMovie().getTitle());
+	    consent.setDate(show.getDate());
+	    consent.setTime(show.getTime());
+	    consent.setLanguage(show.getLanguage());
+
+	    consent.setNoofSeats(seats.size());
+	    consent.setSeats(dto.getSeats());
+	    int totalprice = 0;
+
+	    for (Seat seat : seats) {
+	        totalprice += seat.getCatagoryprice();
+	    }
+	    consent.setTicketPrice(totalprice);
+
+	    consent.setTheatreName(show.getTheater().getName());
+	    consent.setScreenNo(show.getScreenno());
+
+	    consent.setCustomername(dto.getCustomerid());
+	    
+	    
+	    if (dto.isPaymentSuccess()) {
+	    	 System.out.println("Payment successful. Updating seats...");
+	        for (Seat seat : seats) {
+	        	  System.out.println("Updating seat: " + seat.getSeatno());
+	            seat.setStatus("BOOKED");
+	        }
+
+	        seatrepo.saveAll(seats);
+
+	        // Release Redis locks belonging to this customer
+	        for (String seatno : dto.getSeats()) {
+
+	            String key = "show:" + dto.getShowid() + ":seat:" + seatno;
+
+	            String value = redisTemplate.opsForValue().get(key);
+
+	            if (("customer:" + dto.getCustomerid()).equals(value)) {
+	                redisTemplate.delete(key);
+	            }
+	        }
+	    }
+
+	    return consent;
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 	public ShowDeetsDTO findShowDetails(long showid) {
 
 		Show show = showrepo.findById(showid).orElseThrow(() -> new ShowNotFoundException());

@@ -2,6 +2,7 @@ package com.project.customerserviceEntity;
 
 
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import jakarta.persistence.CollectionTable;
@@ -39,7 +40,7 @@ public class Ticket {
 
     private String language;
 
-    private String bookingDate;
+    private LocalDateTime bookingDate;
 
     private String theatreName;
 
@@ -101,7 +102,7 @@ public class Ticket {
 
 	public int getScreenno() {
 		return screenno;
-	}
+	} 
 
 	public void setScreenno(int screenno) {
 		this.screenno = screenno;
@@ -131,12 +132,12 @@ public class Ticket {
 		this.language = language;
 	}
 
-	public String getBookingDate() {
+	public LocalDateTime getBookingDate() {
 		return bookingDate;
 	}
 
-	public void setBookingDate(String bookingDate) {
-		this.bookingDate = bookingDate;
+	public void setBookingDate(LocalDateTime localDateTime) {
+		this.bookingDate = localDateTime;
 	}
 
 	public String getTheatreName() {
@@ -180,7 +181,7 @@ public class Ticket {
 	}
 
 	public Ticket( String username, int showid, String showTime, String movieName, int screenno,
-			Double totalAmount, String date, String language, String bookingDate, String theatreName, int thearterid,
+			Double totalAmount, String date, String language,LocalDateTime bookingDate, String theatreName, int thearterid,
 			String status, Customer customer, List<String> seats) {
 		super();
 		this.username = username;

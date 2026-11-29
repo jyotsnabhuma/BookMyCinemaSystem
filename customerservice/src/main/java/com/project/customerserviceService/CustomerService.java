@@ -11,10 +11,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import com.project.customerservice.dto.BookSeatCDTO;
 import com.project.customerservice.dto.BookSeatDTO;
+import com.project.customerservice.dto.ConfirmTiketConsentDTO;
 import com.project.customerservice.dto.CustomerDTO;
 import com.project.customerservice.dto.MovieDTO;
 import com.project.customerservice.dto.MovieResponseDTO;
@@ -226,46 +228,31 @@ public class CustomerService {
 	private TicketRepository ticketrepo;
 
 	public String bookSeats(BookSeatCDTO bscdto) {
+	    Customer customer = custrepo.findById(bscdto.getCustomerid()) .orElseThrow(() -> new CustomerNotFoundException());
 
-		Customer customer = custrepo.findById(bscdto.getCustomerid())
-				.orElseThrow(() -> new CustomerNotFoundException());
-		String bookingUrl = "http://localhost:8080/theater/bookSeats";
+	    String bookingUrl = "http://localhost:8080/theater/bookSeats";
 
-		BookSeatDTO cdto = new BookSeatDTO();
-		cdto.setShowid(bscdto.getShowid());
-		cdto.setSeats(bscdto.getSeats());
+	    BookSeatDTO cdto = new BookSeatDTO();
 
-		BookSeatDTO response = restemplete.postForObject(bookingUrl, cdto, BookSeatDTO.class);
+	    cdto.setCustomerid(bscdto.getCustomerid());
+	    cdto.setShowid(bscdto.getShowid());
+	    cdto.setSeats(bscdto.getSeats());
 
-		String showUrl = "http://localhost:8080/theater/showDetails/" + bscdto.getShowid();
+	    String response = restemplete.postForObject( bookingUrl, cdto, String.class );
 
-		ShowDeetsCDTO showdetails = restemplete.getForObject(showUrl, ShowDeetsCDTO.class);
-
-		Ticket ticket = new Ticket();
-
-		ticket.setCustomer(customer);
-		ticket.setUsername(customer.getName());
-		cdto.setCustomerid(bscdto.getCustomerid());
-		ticket.setShowid(bscdto.getShowid());
-		ticket.setSeats(bscdto.getSeats());
-		ticket.setTotalAmount((double) response.getTotalprice());
-
-		ticket.setShowTime(showdetails.getShowTime());
-		ticket.setMovieName(showdetails.getMovieName());
-		ticket.setScreenno(showdetails.getScreenno());
-		ticket.setDate(showdetails.getDate());
-		ticket.setLanguage(showdetails.getLanguage());
-		ticket.setTheatreName(showdetails.getTheatreName());
-		ticket.setThearterid(showdetails.getThearterid());
-		ticket.setBookingDate(LocalDateTime.now().toString());
-		ticket.setStatus("PENDING_PAYMENT");
-
-		ticketrepo.save(ticket);
-
-		return "Ticket created successfully. Ticket ID: " + ticket.getId() + " | Movie: " + ticket.getMovieName()
-				+ " | Seats: " + bscdto.getSeats() + " | Total price: " + ticket.getTotalAmount();
+	    if (response == null) {
+	        throw new RuntimeException("Seat booking failed");
+	    }
+	    return "Seats frozen successfully for 5 minutes!"
+	            + " | Customer: " + customer.getName()
+	            + " | Show ID: " + bscdto.getShowid()
+	            + " | Seats: " + bscdto.getSeats();
 	}
-
+     
+	
+	
+	
+	
 	public ResponseEntity<ResponseStructure<TicketResponseDTO>> findTicketById(long ticketid) {
 
 		Ticket ticket = ticketrepo.findById(ticketid).orElseThrow(() -> new TickitNotFoundException());
@@ -287,18 +274,87 @@ public class CustomerService {
 
 	}
 
-	public String confirmTicket(long ticketid) {
 
-		Ticket ticket = ticketrepo.findById(ticketid).orElseThrow(() -> new TickitNotFoundException());
+	public ConfirmTiketConsentDTO prebookingTiketdeets(BookSeatCDTO dto) {
+		 Customer customer = custrepo.findById(dto.getCustomerid()) .orElseThrow(() -> new CustomerNotFoundException());
 
-		if (!"PENDING_PAYMENT".equals(ticket.getStatus())) {
-			throw new RuntimeException("Ticket is not pending payment");
-		}
+	    String url = "http://localhost:8080/theater/confirmBooking";
+;
 
-		ticket.setStatus("CONFIRMED");
+	    BookSeatDTO cdto = new BookSeatDTO();
 
-		ticketrepo.save(ticket);
+	    cdto.setCustomerid(dto.getCustomerid());
+	    cdto.setShowid(dto.getShowid());
+	    cdto.setSeats(dto.getSeats());
 
-		return "Ticket confirmed successfully";
+	    ConfirmTiketConsentDTO response =restemplete.postForObject(url,cdto,ConfirmTiketConsentDTO.class);
+	    response.setCustomername(customer.getName());
+
+	    return response;
 	}
+	
+	@Transactional
+	public Ticket confirmBooking(BookSeatCDTO dto) {
+
+
+		    // 1. Get pre-booking details
+		    ConfirmTiketConsentDTO consent = prebookingTiketdeets(dto);
+
+		    // 2. Dummy payment
+		    boolean paymentStatus = true;
+
+		    if (!paymentStatus) {
+		        throw new RuntimeException("Payment failed");
+		    }
+
+		    // 3. Call TheaterService for final confirmation
+		    String url = "http://localhost:8080/theater/confirmBooking";
+
+		    BookSeatDTO bookdto = new BookSeatDTO();
+
+		    bookdto.setCustomerid(dto.getCustomerid());
+		    bookdto.setShowid(dto.getShowid());
+		    bookdto.setSeats(dto.getSeats());
+		    bookdto.setPaymentSuccess(true);
+
+		    System.out.println("Sending payment status: "  + bookdto.isPaymentSuccess());
+
+		    ConfirmTiketConsentDTO response =restemplete.postForObject( url, bookdto, ConfirmTiketConsentDTO.class);
+
+		    if (response == null) {
+		        throw new RuntimeException("Seat confirmation failed");
+		    }
+
+		    // 4. Find customer
+		    Customer customer = custrepo.findById(dto.getCustomerid())
+		            .orElseThrow(() -> new CustomerNotFoundException());
+
+		    // 5. Generate ticket
+		    Ticket ticket = new Ticket();
+
+		    ticket.setCustomer(customer);
+		    ticket.setUsername(customer.getName());
+		    ticket.setMovieName(consent.getMovieName());
+		    ticket.setDate(consent.getDate());
+		    ticket.setShowTime(consent.getTime());
+		    ticket.setLanguage(consent.getLanguage());
+		    ticket.setSeats(consent.getSeats());
+		    ticket.setStatus("Booked");
+		    ticket.setScreenno(consent.getScreenNo());
+		    ticket.setTotalAmount(consent.getTicketPrice());
+		    ticket.setTheatreName(consent.getTheatreName());
+		    ticket.setBookingDate(LocalDateTime.now());
+		    return ticketrepo.save(ticket);
+	
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 }

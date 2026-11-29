@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.project.theaterservice.dto.BookSeatDTO;
+import com.project.theaterservice.dto.BookingConfirmDTO;
+import com.project.theaterservice.dto.ConfirmTiketConsentDTO;
 import com.project.theaterservice.dto.CreateMovieDTO;
 import com.project.theaterservice.dto.CreateShowDTO;
 import com.project.theaterservice.dto.ResponseStructure;
@@ -88,10 +90,10 @@ public class TheaterAppController {
 	@GetMapping("/findShow")
 	public ResponseEntity<ResponseStructure<Show>> findShow(@RequestParam long id) {
 		return theaterservice.findShow(id);
-	}
+	} 
 
 	@PatchMapping("/updateShow")
-	public ResponseEntity<ResponseStructure<Show>> updateShow(@RequestParam long id, @RequestBody CreateShowDTO cdto) {
+	public ResponseEntity<ResponseStructure<Show>> updateShow(@RequestParam Long id, @RequestBody CreateShowDTO cdto) {
 
 		return theaterservice.updateShow(id, cdto);
 	}
@@ -101,7 +103,7 @@ public class TheaterAppController {
 		return theaterservice.findMovie(title);
 	}
 
-	@GetMapping("/buyTicets")
+	@GetMapping("/browseMovies")
 	public ResponseEntity<ResponseStructure<List<Theater>>> findMovie(@RequestParam String title,
 			@RequestParam String language, @RequestParam String date) {
 		return theaterservice.findMoviesInTheater(title, language, date);
@@ -118,12 +120,58 @@ public class TheaterAppController {
 		return theaterservice.bookSeatbyselectingit(showid, title, seatno);
 	}
 
+	
+	
+	
+	///show seats booking implementation.
+	
+	
 	@PostMapping("/bookSeats")
-	public BookSeatDTO bookSeats(@RequestBody BookSeatDTO bsdto) {
+	public String bookSeats(@RequestBody BookSeatDTO bsdto) {
 
 		return theaterservice.bookSeats(bsdto);
 	}
 
+	
+	
+	
+	@PostMapping("/confirmBooking")
+	public ConfirmTiketConsentDTO confirmBooking(@RequestBody BookingConfirmDTO dto) {
+
+	    return theaterservice.confirmBooking(dto);
+
+	   
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 	@GetMapping("/showDetails/{showid}")
 	public ShowDeetsDTO findShowDetails(@PathVariable long showid) {
 
