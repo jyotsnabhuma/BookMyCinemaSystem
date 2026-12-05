@@ -109,11 +109,7 @@ public class TheaterAppController {
 		return theaterservice.findMoviesInTheater(title, language, date);
 	}
 
-	@GetMapping("/selectSeat")
-	public ResponseEntity<ResponseStructure<List<Seat>>> selectSeat(@RequestParam int showid) {
-		return theaterservice.selectSeatbyshowid(showid);
-	}
-
+	
 	@GetMapping("/checkSeat/showid/{showid}/Title/{title}/seatno/{seatno}")
 	public ResponseEntity<ResponseStructure<Seat>> checkSeat(@PathVariable long showid, @PathVariable String title,
 			@PathVariable String seatno) {
@@ -168,15 +164,7 @@ public class TheaterAppController {
 	
 	
 	
-	
-	
-	
-	
-	@GetMapping("/showDetails/{showid}")
-	public ShowDeetsDTO findShowDetails(@PathVariable long showid) {
 
-		return theaterservice.findShowDetails(showid);
-	}
 
 	@PutMapping("/updateMovie")
 	public ResponseEntity<ResponseStructure<Movie>> updateMovie(@RequestParam Long movieid,
@@ -191,19 +179,24 @@ public class TheaterAppController {
 
 	}
 
+	
+	
+
+////-----show related APIs------
+
+	
+	@GetMapping("/showDetails/{showid}")
+	public ShowDeetsDTO findShowDetails(@PathVariable long showid) {
+
+		return theaterservice.findShowDetails(showid);
+	}
+
 	@DeleteMapping("/DeleteShow")
 	public ResponseEntity<ResponseStructure<Show>> DeleteShow(@RequestParam long theaterid, @RequestParam long showid) {
 		return theaterservice.DeleteShowinTheater(theaterid, showid);
 
 	}
-
-//	
-//	@GetMapping("/show/FindbyMovie")
-//	public List<Show> getShowofMovie(@RequestParam long theaterid){
-//		return theaterservice.ShowofMovieinTheater(theaterid);
-//	}
-//	
-
+	
 	@GetMapping("/show/FindbyMovie")
 	public List<Show> getShowofMovie(@RequestParam long theaterid, @RequestParam String movieTitle) {
 
@@ -211,14 +204,12 @@ public class TheaterAppController {
 	}
 
 	@GetMapping("/show/FindbyDate")
-	public ResponseEntity<ResponseStructure<List<Show>>> getShowofDate(@RequestParam long theaterid,
-			@RequestParam String date) {
+	public ResponseEntity<ResponseStructure<List<Show>>> getShowofDate(@RequestParam long theaterid,@RequestParam String date) {
 		return theaterservice.ShowofDateinTheater(theaterid, date);
 	}
 
 	@GetMapping("/show/FindbyScreen")
-	public ResponseEntity<ResponseStructure<List<Show>>> getShowScreenno(@RequestParam long theaterid,
-			@RequestParam int screenno) {
+	public ResponseEntity<ResponseStructure<List<Show>>> getShowScreenno(@RequestParam long theaterid,@RequestParam int screenno) {
 		return theaterservice.ShowofScreennoinTheater(theaterid, screenno);
 	}
 
@@ -226,5 +217,48 @@ public class TheaterAppController {
 //	public Show getShowScreenno(@RequestParam long theaterid,@RequestParam long showid) {
 //		return theaterservice.ShowDetailsinTheater(theaterid,showid);
 //	}
+	
+	@DeleteMapping("/cancelSeatSelection")
+	public ResponseEntity<ResponseStructure<List<Seat>>> cancelSeatSelection(@RequestParam long custmerid)
+	{
+		return theaterservice.cancelSeatSelection(custmerid);
+	}
+	
+	
+	
+	
+	
+	@GetMapping("/BookingStatus")
+	public ResponseEntity<ResponseStructure<List<String>>> getBookingStatus( @RequestParam long showid, @RequestParam List<String> seats) {
 
+	    return theaterservice.getBookingStatus(showid, seats);
+	}
+	
+     @GetMapping("/show/Bookedseats")
+   public ResponseEntity<ResponseStructure<List<Seat>>> getBokkedseatsinShow(@RequestParam long showid) {
+	return theaterservice.getBokkedseatsinShow(showid);
+    }
+
+    @GetMapping("/show/SeatsLayout")
+
+	public ResponseEntity<ResponseStructure<List<Seat>>> getSeatLayout(@RequestParam long showid) {
+		return theaterservice.getSeatLayout(showid);
+	}
+    
+    @GetMapping("/show/FreezedSeats")
+    public ResponseEntity<ResponseStructure<List<String>>> getFreezedSeats(@RequestParam long showid) {
+    	return theaterservice.getFreezedSeats(showid);
+    }
+    
+     @GetMapping("/show/Occupancy")
+    	 public ResponseEntity<ResponseStructure<List<String>>> getSeatOccupancystats(@RequestParam long showid) {
+    		 return theaterservice.getSeatOccupancystats(showid);
+    	 }
+	 
+
+	
+	
+	
+	
+	
 }

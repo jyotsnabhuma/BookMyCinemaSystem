@@ -1,6 +1,9 @@
 package com.project.customerserviceService;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -12,6 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestTemplate;
 
 import com.project.customerservice.dto.BookSeatCDTO;
@@ -43,6 +48,7 @@ public class CustomerService {
 	@Autowired
 	private CustomerRepository custrepo;
 
+
 	public ResponseEntity<ResponseStructure<Customer>> CreateCustomeracct(CustomerDTO cdto) {
 		Optional<Customer> cusoptn = custrepo.findByPhone(cdto.getPhone());
 		ResponseStructure<Customer> crs = new ResponseStructure<Customer>();
@@ -61,8 +67,7 @@ public class CustomerService {
 		crs.setStatuscode(HttpStatus.CREATED.value());
 		crs.setMesaage("account created succesfully");
 		crs.setData(savecust);
-		return new ResponseEntity<ResponseStructure<Customer>>(crs, HttpStatus.FOUND);
-
+		return new ResponseEntity<ResponseStructure<Customer>>(crs, HttpStatus.CREATED);
 	}
 
 	public ResponseEntity<ResponseStructure<Customer>> FindCustomer(Long id) {
@@ -253,27 +258,6 @@ public class CustomerService {
 	
 	
 	
-	public ResponseEntity<ResponseStructure<TicketResponseDTO>> findTicketById(long ticketid) {
-
-		Ticket ticket = ticketrepo.findById(ticketid).orElseThrow(() -> new TickitNotFoundException());
-
-		TicketResponseDTO tdto = new TicketResponseDTO();
-
-		tdto.setId(ticket.getId());
-		tdto.setCustomerId(ticket.getCustomer().getId());
-		tdto.setTotalAmount(ticket.getTotalAmount());
-		tdto.setStatus(ticket.getStatus());
-
-		ResponseStructure<TicketResponseDTO> crs = new ResponseStructure<>();
-
-		crs.setStatuscode(HttpStatus.OK.value());
-		crs.setMesaage("Ticket details fetched successfully");
-		crs.setData(tdto);
-
-		return new ResponseEntity<ResponseStructure<TicketResponseDTO>>(crs, HttpStatus.OK);
-
-	}
-
 
 	public ConfirmTiketConsentDTO prebookingTiketdeets(BookSeatCDTO dto) {
 		 Customer customer = custrepo.findById(dto.getCustomerid()) .orElseThrow(() -> new CustomerNotFoundException());
@@ -347,14 +331,161 @@ public class CustomerService {
 		    return ticketrepo.save(ticket);
 	
 	}
+
+	public ResponseEntity<ResponseStructure<List<Ticket>>> getTiketHistory(long customerid)
+	{
+		
+		 Customer customer = custrepo.findById(customerid) .orElseThrow(() -> new CustomerNotFoundException());
+		  List<Ticket> tickets = ticketrepo.findByCustomer(customer);
+		 
+		 ResponseStructure<List<Ticket>> trs = new ResponseStructure<>();
+
+			trs.setStatuscode(HttpStatus.OK.value());
+			trs.setMesaage("Ticket history details of cutomer fetched successfully");
+			trs.setData(tickets);
+
+			return new ResponseEntity<ResponseStructure<List<Ticket>>>(trs, HttpStatus.OK);
+		 
+		 
+	}
+	
+	
+	public ResponseEntity<ResponseStructure<Ticket>> findTicketById(long ticketid) {
+
+		Ticket ticket = ticketrepo.findById(ticketid).orElseThrow(() -> new TickitNotFoundException());
+
+		ResponseStructure<Ticket> trs = new ResponseStructure<>();
+
+		trs.setStatuscode(HttpStatus.OK.value());
+		trs.setMesaage("Ticket details fetched successfully");
+		trs.setData(ticket);
+
+		return new ResponseEntity<ResponseStructure<Ticket>>(trs, HttpStatus.OK);
+
+	}
+
+	public ResponseEntity<ResponseStructure<List<Ticket>>> getUpcommingbookedMovies(long customerid) {
+		 Customer customer = custrepo.findById(customerid) .orElseThrow(() -> new CustomerNotFoundException());
+		  List<Ticket> tickets = ticketrepo.findByCustomer(customer);
+
+		    LocalDate today = LocalDate.now();
+
+		    List<Ticket> upcomingTickets = new ArrayList<>();
+
+		    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+		    for (Ticket ticket : tickets) {
+
+		        LocalDate showDate = LocalDate.parse(ticket.getDate(), formatter);
+
+		        if ((!showDate.isBefore(today))&&"Booked".equalsIgnoreCase(ticket.getStatus())) {
+
+		            upcomingTickets.add(ticket);
+		        }
+		    }
+
+		    ResponseStructure<List<Ticket>> trs = new ResponseStructure<>();
+
+		    trs.setStatuscode(HttpStatus.OK.value());
+		    trs.setMesaage("Upcoming booked movies fetched successfully");
+		    trs.setData(upcomingTickets);
+
+		    return new ResponseEntity<ResponseStructure<List<Ticket>>>(trs, HttpStatus.OK);
+		}
+
+	public Object getBookingStatus(long showid, List<String> seats)
+	{
+		
+		  String url = "http://localhost:8080/theater/BookingStatus?showid="+showid+"&seats="+String.join("&seats=", seats);
+		  Object obj=restemplete.getForObject(url,Object.class);
+		  return obj;
+		
+	}
+
+	public ResponseEntity<ResponseStructure<Ticket>> getCancelValidation(long tikitid) {
+		Ticket ticket = ticketrepo.findById(tikitid).orElseThrow(() -> new TickitNotFoundException());
+		
+	    if (!"BOOKED".equalsIgnoreCase(ticket.getStatus()))
+	    {
+	        throw new RuntimeException("Ticket cannot be cancelled");
+	    }
+
+	    DateTimeFormatter formatter=DateTimeFormatter.ofPattern("dd-MM-yyyy H:mm");
+
+	    LocalDateTime showDateTime = LocalDateTime.parse( ticket.getDate() + " " + ticket.getShowTime(),formatter);
+	    LocalDateTime deadline = showDateTime.minusHours(2);
+	    if (!LocalDateTime.now().isBefore(deadline)) {
+	        throw new RuntimeException("Cancellation time limit exceeded");
+	    }
+
+	    ticket.setStatus("CANCELLED");
+	    ticket.setRefundStatus("APPLICABLE");
+
+	    ticketrepo.save(ticket);
+
+	    ResponseStructure<Ticket> rs = new ResponseStructure<>();
+	    rs.setStatuscode(HttpStatus.OK.value());
+	    rs.setMesaage("Ticket cancelled successfully. Refund is applicable.");
+	    rs.setData(ticket);
+	    return new ResponseEntity<ResponseStructure<Ticket>>( rs, HttpStatus.OK);
+		
+	}
+
+	public ResponseEntity<ResponseStructure<String>> getCancellationDetails(long ticketid) {
+		 Ticket ticket = ticketrepo.findById(ticketid).orElseThrow(() -> new TickitNotFoundException());
+		    String message;
+		    if (!ticket.getStatus().equalsIgnoreCase("Booked")) {
+		        message = "Cancellation not eligible. Ticket is not booked.";
+		    }
+		    else
+		    {
+		        DateTimeFormatter formatter=DateTimeFormatter.ofPattern("dd-MM-yyyy H:mm");
+		        LocalDateTime showDateTime=LocalDateTime.parse(ticket.getDate()+" "+ticket.getShowTime(), formatter);
+		        LocalDateTime cancellationDeadline=showDateTime.minusHours(2);
+
+		        if (LocalDateTime.now().isBefore(cancellationDeadline))
+		        {
+		            message="Cancellation eligible. You can cancel this ticket.";
+		        }
+		        else
+		        {
+		           message="Cancellation not eligible. Less than 2 hours remaining for the show.";
+		        }
+		    }
+
+		    ResponseStructure<String> rs = new ResponseStructure<>();
+		    rs.setStatuscode(HttpStatus.OK.value());
+		    rs.setMesaage("Cancellation eligibility checked successfully");
+		    rs.setData(message);
+		    return new ResponseEntity<ResponseStructure<String>>(rs, HttpStatus.OK);
+	}
+
+	public ResponseEntity<ResponseStructure<String>> getRefundStatus(long ticketid) {
+		Ticket ticket = ticketrepo.findById(ticketid).orElseThrow(() -> new RuntimeException("Ticket not found"));
+	    String refundStatus = ticket.getRefundStatus();
+	    ResponseStructure<String> rs = new ResponseStructure<>();
+	    rs.setStatuscode(HttpStatus.OK.value());
+	    rs.setMesaage("Refund status fetched successfully");
+	    rs.setData(refundStatus);
+	    return new ResponseEntity<ResponseStructure<String>>(rs, HttpStatus.OK);
+	}
+
+
 	
 	
 	
 	
 	
+		
+		
+		
+	}
 	
 	
 	
 	
 	
-}
+		
+
+	
+	

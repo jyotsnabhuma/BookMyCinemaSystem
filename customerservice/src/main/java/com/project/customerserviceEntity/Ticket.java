@@ -47,6 +47,7 @@ public class Ticket {
     private int thearterid;
 
     private String status;
+    
 
     @ManyToOne
     @JoinColumn(name = "customer_id")
@@ -59,6 +60,21 @@ public class Ticket {
     )
     @Column(name = "seat_no")
     private List<String> seats;
+    
+    
+    
+    private String refundStatus;
+    
+    
+    
+
+	public String getRefundStatus() {
+		return refundStatus;
+	}
+
+	public void setRefundStatus(String refundStatus) {
+		this.refundStatus = refundStatus;
+	}
 
 	public Long getId() {
 		return id;

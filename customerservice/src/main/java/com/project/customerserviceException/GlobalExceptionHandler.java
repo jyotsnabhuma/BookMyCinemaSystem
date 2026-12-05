@@ -1,8 +1,14 @@
 package com.project.customerserviceException;
 
+import java.util.HashMap;
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.project.customerservice.dto.ResponseStructure;
@@ -74,6 +80,23 @@ public class GlobalExceptionHandler {
 //		
 //	}
 //	
-	
+	@ExceptionHandler( MethodArgumentNotValidException.class)
+	public ResponseStructure<HashMap<String, String>> handleMethodArgumentNotValidException( MethodArgumentNotValidException ex) {
+		ResponseStructure<HashMap<String, String>> responseStructure=new ResponseStructure<HashMap<String,String>>();
+		responseStructure.setStatuscode(HttpStatus.BAD_REQUEST.value());
+		responseStructure.setMesaage("DATA VALIDATION FAILED,ERROR COUNT:"+ex.getErrorCount());
+		HashMap<String, String>map=new HashMap<String, String>();
+		List<ObjectError> objectErrors=ex.getAllErrors();
+		for (ObjectError objectError : objectErrors) {
+			FieldError fieldError=(FieldError) objectError;
+		map.put(fieldError.getField(), objectError.getDefaultMessage());
+			System.out.println(fieldError.getField());
+			System.out.println(objectError.getDefaultMessage());
+		}
+		responseStructure.setData(map);
+		
+		return responseStructure;
+		
+	}
 
 }

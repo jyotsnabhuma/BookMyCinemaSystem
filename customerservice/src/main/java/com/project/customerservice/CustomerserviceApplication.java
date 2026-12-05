@@ -19,8 +19,6 @@ public class CustomerserviceApplication {
 
 @Bean
 public  RestTemplate  getResttemplete() {
-	return new RestTemplate();
-	
-	
+	return new RestTemplate();	
 }
 }

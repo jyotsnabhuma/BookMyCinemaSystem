@@ -2,11 +2,11 @@ package com.project.customerserviceController;
 
 import java.util.List;
 
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,12 +20,12 @@ import com.project.customerservice.dto.CustomerDTO;
 import com.project.customerservice.dto.MovieDTO;
 import com.project.customerservice.dto.ResponseStructure;
 import com.project.customerservice.dto.SeatCDTO;
-import com.project.customerservice.dto.SelectSeatDTO;
 import com.project.customerservice.dto.TheaterCDTO;
-import com.project.customerservice.dto.TicketResponseDTO;
 import com.project.customerserviceEntity.Customer;
 import com.project.customerserviceEntity.Ticket;
 import com.project.customerserviceService.CustomerService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/customer")
@@ -35,7 +35,7 @@ public class CustomerAppControll {
 	private CustomerService customerservice;
 
 	@PostMapping("/cretaeCustomer")
-	public ResponseEntity<ResponseStructure<Customer>> createCustomer(@RequestBody CustomerDTO cdto) {
+	public ResponseEntity<ResponseStructure<Customer>> createCustomer(@Valid @RequestBody CustomerDTO cdto) {
 		return customerservice.CreateCustomeracct(cdto);
 	}
 
@@ -123,21 +123,50 @@ public class CustomerAppControll {
 	
 	
 	
+
+///tiket APIs
 	
+
+	@GetMapping("/Historyofcustomer")
+	public ResponseEntity<ResponseStructure<List<Ticket>>> getTiketHistory(@RequestParam long customerid) {
+		
+		return customerservice.getTiketHistory(customerid);
+	}
 	
-	
+
 	@GetMapping("/findTicket")
-	public ResponseEntity<ResponseStructure<TicketResponseDTO>> findTicketById(@RequestParam long ticketid) {
+	public ResponseEntity<ResponseStructure<Ticket>> findTicketById(@RequestParam long ticketid) {
 
 		return customerservice.findTicketById(ticketid);
 	}
 
-//	@PutMapping("/confirmTicket/tiketid/{ticketid}")
-//	public String confirmTicket(@PathVariable long ticketid) {
-//
-//		return customerservice.confirmTicket(ticketid);
-//	}
+	@GetMapping("/UpcommingBookedMovies")
+	public ResponseEntity<ResponseStructure<List<Ticket>>> getUpcommingbookedMovies(@RequestParam long customerid) {
+		return customerservice.getUpcommingbookedMovies(customerid);
+	}
 	
-	//@GetMapping("/")
+	@GetMapping("/BookingStatus")
+	public Object getBookingStatus( @RequestParam long showid, @RequestParam List<String> seats) {
+
+	    return customerservice.getBookingStatus(showid, seats);
+	}
+	
+	@PutMapping("/cancelValidation")
+	public ResponseEntity<ResponseStructure<Ticket>> getCancelValidation(@RequestParam long tikitid) {
+		return customerservice.getCancelValidation(tikitid);
+	}
+	
+	
+	@GetMapping("/ticket/cancellation/details")
+	public ResponseEntity<ResponseStructure<String>> getCancellationDetails(@RequestParam long ticketid) {
+
+	    return customerservice.getCancellationDetails(ticketid);
+	}
+	
+	@GetMapping("/ticket/refund/status")
+	public ResponseEntity<ResponseStructure<String>> getRefundStatus(@RequestParam long ticketid) {
+
+	    return customerservice.getRefundStatus(ticketid);
+	}
 
 }

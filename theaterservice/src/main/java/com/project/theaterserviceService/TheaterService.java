@@ -3,8 +3,12 @@ package com.project.theaterserviceService;
 import java.time.Duration;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -378,28 +382,6 @@ public class TheaterService {
 //	List<Seat> seats2=seatrepo.findByShow_IdAndStatus(showid, "booked");
 
 
-	public ResponseEntity<ResponseStructure<List<Seat>>> selectSeatbyshowid(int showid) {
-
-		List<Seat> seats = seatrepo.findByShow_Id(showid);
-
-		System.out.println("Total seats: " + seats.size());
-
-		for (Seat seat : seats) {
-			System.out.println(seat.getSeatno() + " : " + seat.getStatus());
-		}
-
-		if (seats.isEmpty()) {
-			throw new SeatsNotFoundException();
-		}
-
-		ResponseStructure<List<Seat>> srs = new ResponseStructure<>();
-
-		srs.setStatuscode(HttpStatus.OK.value());
-		srs.setMesaage("All seats fetched successfully");
-		srs.setData(seats);
-
-		return new ResponseEntity<ResponseStructure<List<Seat>>>(srs, HttpStatus.OK);
-	}
 
 //public ResponseEntity<ResponseStructure<Seat>> bookSeatbyselectingit(String title,String seatno) {
 //	
@@ -767,4 +749,195 @@ public class TheaterService {
 		return new ResponseEntity<ResponseStructure<List<Show>>>(rst, HttpStatus.OK);
 	}
 
+	
+	public ResponseEntity<ResponseStructure<List<Seat>>> cancelSeatSelection(long custmerid) {
+		Set<String> keys = redisTemplate.keys("show:*:seat:*");
+	    List<Long> showIds = new ArrayList<>();
+	    if (keys != null) {
+	        for (String key : keys) {
+	            String value = redisTemplate.opsForValue().get(key);
+	            if (("customer:"+custmerid).equals(value)) {
+	                // Extract showid from Redis key
+	                String[] parts = key.split(":");
+	                long showid = Long.parseLong(parts[1]);
+	                // Delete customer's frozen seat
+	                redisTemplate.delete(key);
+	                // Store showid only once
+	                if (!showIds.contains(showid)) {
+	                    showIds.add(showid);
+	                }
+	            }
+	        }
+	    }
+
+	    // Fetch updated available seats
+	    List<Seat> availableSeats = new ArrayList<>();
+	    for (Long showid : showIds) {
+	        List<Seat> seats=seatrepo.findByShow_IdAndStatus(showid, "AVAILABLE");
+	        for (Seat seat : seats) {
+	            String key = "show:" + showid + ":seat:" + seat.getSeatno();
+	            Boolean locked = redisTemplate.hasKey(key);
+	            if (!Boolean.TRUE.equals(locked)) {
+	                availableSeats.add(seat);
+	            }
+	        }
+	    }
+
+	    ResponseStructure<List<Seat>> rs = new ResponseStructure<>();
+	    rs.setStatuscode(HttpStatus.OK.value());
+	    rs.setMesaage("Seat selection cancelled and available seats fetched successfully");
+	    rs.setData(availableSeats);
+	    return new ResponseEntity<ResponseStructure<List<Seat>>>(rs, HttpStatus.OK);
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	public ResponseEntity<ResponseStructure<List<String>>> getBookingStatus(long showid, List<String> seats) {
+
+		 List<String> statusList = new ArrayList<>();
+
+		    for (String seatno : seats) {
+
+		        boolean booked = seatrepo.existsByShow_IdAndSeatnoAndStatus(showid, seatno,"BOOKED");
+
+		        if (booked) {
+		            statusList.add(seatno + " : Booked");
+		        }
+		        else {
+
+		            String key="show:"+showid+":seat:"+seatno;
+
+		            String value = redisTemplate.opsForValue().get(key);
+
+		            if (value != null) {
+		                statusList.add(seatno+":Freezed");
+		            }
+		            else {
+		                statusList.add(seatno+":Available");
+		            }
+		        }
+		    }
+
+		    ResponseStructure<List<String>> rs = new ResponseStructure<>();
+
+		    rs.setStatuscode(HttpStatus.OK.value());
+		    rs.setMesaage("Seat status fetched successfully");
+		    rs.setData(statusList);
+
+		    return new ResponseEntity<ResponseStructure<List<String>>>(rs, HttpStatus.OK);
+	}
+
+	
+	
+	
+	public ResponseEntity<ResponseStructure<List<Seat>>> getBokkedseatsinShow(long showid) {
+		List<Seat> seats =seatrepo.findByShow_IdAndStatus(showid, "BOOKED");
+	    ResponseStructure<List<Seat>> rs = new ResponseStructure<>();
+	    rs.setStatuscode(HttpStatus.OK.value());
+	    rs.setMesaage("Booked seats fetched successfully");
+	    rs.setData(seats);
+
+	    return new ResponseEntity<ResponseStructure<List<Seat>>>(rs, HttpStatus.OK);
+	}
+	
+	
+	
+	public ResponseEntity<ResponseStructure<List<Seat>>> getSeatLayout(long showid) {
+
+		List<Seat> seats = seatrepo.findByShow_Id(showid);
+
+		System.out.println("Total seats: " + seats.size());
+
+//		for (Seat seat : seats) {
+//			System.out.println(seat.getSeatno() + " : " + seat.getStatus());
+//		}
+//
+//		if (seats.isEmpty()) {
+//			throw new SeatsNotFoundException();
+//		}
+
+		ResponseStructure<List<Seat>> srs = new ResponseStructure<>();
+
+		srs.setStatuscode(HttpStatus.OK.value());
+		srs.setMesaage("seatsLayout fetched successfully");
+		srs.setData(seats);
+
+		return new ResponseEntity<ResponseStructure<List<Seat>>>(srs, HttpStatus.OK);
+	}
+
+	public ResponseEntity<ResponseStructure<List<String>>> getFreezedSeats(long showid) {
+		  List<Seat> seats = seatrepo.findByShow_Id(showid);
+
+		    List<String> freezedSeats = new ArrayList<>();
+
+		    for (Seat seat : seats) {
+
+		        String key = "show:" + showid + ":seat:" + seat.getSeatno();
+
+		        String value = redisTemplate.opsForValue().get(key);
+
+		        if (value != null) {
+		            freezedSeats.add(seat.getSeatno());
+		        }
+		    }
+
+		    ResponseStructure<List<String>> rs = new ResponseStructure<>();
+
+		    rs.setStatuscode(HttpStatus.OK.value());
+		    rs.setMesaage("Freezed seats fetched successfully");
+		    rs.setData(freezedSeats);
+
+		    return new ResponseEntity<ResponseStructure<List<String>>>(rs, HttpStatus.OK);
+	}
+
+	public ResponseEntity<ResponseStructure<List<String>>> getSeatOccupancystats(long showid) {
+		 List<Seat> seats = seatrepo.findByShow_Id(showid);
+		    int total = seats.size();
+		    int booked = 0;
+		    int freezed = 0;
+		    int available = 0;
+		    for (Seat seat : seats) {
+		        if (seat.getStatus().equalsIgnoreCase("BOOKED")) {
+		            booked++;
+		        }
+		        else 
+		        {
+		            String key = "show:" + showid + ":seat:" + seat.getSeatno();
+
+		            String value = redisTemplate.opsForValue().get(key);
+
+		            if (value != null)
+		            {
+		                freezed++;
+		            }
+		            else 
+		            {
+		                available++;
+		            }
+		        }
+		    }
+		    List<String> stats = new ArrayList<>();
+		    stats.add("Total Seats: " + total);
+		    stats.add("Booked Seats: " + booked);
+		    stats.add("Freezed Seats: " + freezed);
+		    stats.add("Available Seats: " + available);
+		    
+		    ResponseStructure<List<String>> rs = new ResponseStructure<>();
+		    rs.setStatuscode(HttpStatus.OK.value());
+		    rs.setMesaage("Seat occupancy statistics fetched successfully");
+		    rs.setData(stats);
+		    return new ResponseEntity<ResponseStructure<List<String>>>(rs, HttpStatus.OK);
+	}
+
+
+	
+	
+	
+	
+	
 }
