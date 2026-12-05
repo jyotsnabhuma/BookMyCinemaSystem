@@ -2,6 +2,7 @@
 # Maven generated files
 target/
 */target/
+**/target/
 
 # IDE files
 .idea/
@@ -22,6 +23,13 @@ Thumbs.db
 .env
 .env.*
 
+# Environment example files can be committed
+!.env.example
+
 # Local configuration
 application-local.properties
 application-local.yml
+
+# Ignore old nested project copies
+/customerservice/customerservice/
+/theaterservice/theaterservice/
