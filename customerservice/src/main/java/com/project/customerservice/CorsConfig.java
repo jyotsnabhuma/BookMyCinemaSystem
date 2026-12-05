@@ -17,7 +17,7 @@ public class CorsConfig {
                     CorsRegistry registry) {
 
                 registry.addMapping("/**")
-                        .allowedOrigins("http://127.0.0.1:5500")
+                        .allowedOrigins("https://bookmycinema-frontend.onrender.com/")
                         .allowedMethods(
                                 "GET",
                                 "POST",
